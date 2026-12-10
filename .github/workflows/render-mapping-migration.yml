@@ -1,0 +1,93 @@
+name: Render mapping migration
+
+on:
+  push:
+    branches:
+      - mc-26.3-port
+    paths:
+      - .github/workflows/render-mapping-migration.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  migrate-render-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Recover verified 1.21.11 source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16352396092/zip > original-source.zip
+          mkdir recovered
+          unzip -q original-source.zip -d recovered
+          test -d recovered/source/dev/nova
+      - name: Prepare non-combat render source set
+        run: |
+          mkdir -p src/main/java
+          cp -R recovered/source/dev src/main/java/
+          rm -rf src/main/java/dev/nova/module/combat
+          rm -rf src/main/java/dev/nova/render/knife
+          rm -f src/main/java/dev/nova/module/render/ButterflyKnife.java
+          rm -f src/main/java/dev/nova/render/AvatarExtrasLayer.java
+          rm -f src/main/java/dev/nova/module/render/HandAura.java
+          rm -f src/main/java/dev/nova/module/render/PlayerEsp.java
+          rm -f src/main/java/dev/nova/module/render/Trajectories.java
+          rm -f src/main/java/dev/nova/module/render/SwingSpeed.java
+          test -f src/main/java/dev/nova/module/render/StorageEsp.java
+          test -f src/main/java/dev/nova/module/render/BlockEsp.java
+      - name: Configure source-version mapping migration
+        run: |
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  maven { url = "https://maven.fabricmc.net/" }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "yart-render-mapping-migration"
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+              id "fabric-loom" version "1.17.21"
+          }
+          repositories {
+              mavenCentral()
+              maven { url = "https://maven.fabricmc.net/" }
+          }
+          dependencies {
+              minecraft "com.mojang:minecraft:1.21.11"
+              mappings "net.fabricmc:intermediary:1.21.11:v2"
+              modImplementation "net.fabricmc:fabric-loader:0.18.4"
+          }
+          java {
+              toolchain {
+                  languageVersion = JavaLanguageVersion.of(25)
+              }
+          }
+          EOF
+      - name: Migrate intermediary names to official Mojang names
+        run: |
+          gradle migrateMappings --mappings "net.minecraft:mappings:1.21.11" --input src/main/java --output remappedSrc
+      - name: Verify mapped render classes
+        run: |
+          test -f remappedSrc/dev/nova/module/render/StorageEsp.java
+          test -f remappedSrc/dev/nova/module/render/BlockEsp.java
+          if grep -R -E 'net\\.minecraft\\.class_[0-9]+' remappedSrc/dev/nova/module/render; then
+            echo "Unmapped intermediary symbols remain in render modules"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yart-render-mojmap-1.21.11
+          path: remappedSrc/
+          if-no-files-found: error

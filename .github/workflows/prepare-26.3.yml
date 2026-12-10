@@ -207,14 +207,14 @@ jobs:
           source = manager.read_text(encoding="utf-8")
           removed = set(excluded_render)
           for line in source.splitlines():
-              m = re.match(r"import dev\\.nova\\.module\\.combat\\.([A-Za-z0-9_]+);", line.strip())
+              m = re.match(r"import dev\.nova\.module\.combat\.([A-Za-z0-9_]+);", line.strip())
               if m:
                   removed.add(m.group(1))
-          source = re.sub(r"^import dev\\.nova\\.module\\.combat\\.[^;]+;\\s*\\n", "", source, flags=re.M)
+          source = re.sub(r"^import dev\.nova\.module\.combat\.[^;]+;\s*\n", "", source, flags=re.M)
           for name in removed:
-              source = re.sub(r"^import [^;]+\\." + re.escape(name) + r";\\s*\\n", "", source, flags=re.M)
-              source = re.sub(r"^\\s*register\\(new " + re.escape(name) + r"\\(\\)\\);\\s*\\n", "", source, flags=re.M)
-              source = re.sub(r"^\\s*" + re.escape(name) + r"\\.init\\(\\);\\s*\\n", "", source, flags=re.M)
+              source = re.sub(r"^import [^;]+\." + re.escape(name) + r";\s*\n", "", source, flags=re.M)
+              source = re.sub(r"^\s*register\(new " + re.escape(name) + r"\(\)\);\s*\n", "", source, flags=re.M)
+              source = re.sub(r"^\s*" + re.escape(name) + r"\.init\(\);\s*\n", "", source, flags=re.M)
           manager.write_text(source, encoding="utf-8")
 
           def remove_method(text, name):
@@ -238,48 +238,48 @@ jobs:
                           return text[:start] + text[i + 1:]
               raise RuntimeError("Unclosed method body for " + name)
 
-          # Keep the useful non-combat behavior in mixed-purpose mixins.
+          # Keep non-combat behavior in mixed-purpose mixins.
           p = root / "dev/nova/mixin/GameRendererMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.render.HandAura;\\n", "").replace("      HandAura.apply();\\n", "")
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.render.HandAura;\n", "").replace("      HandAura.apply();\n", "")
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/KeyboardHandlerMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.ElytraSwap;\\n", "").replace("         ElytraSwap.onKeyPressed(event.key());\\n", "")
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.ElytraSwap;\n", "").replace("         ElytraSwap.onKeyPressed(event.key());\n", "")
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/KeyboardInputMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.JumpInput;\\n", "").replace("import dev.nova.module.combat.JumpReset;\\n", "")
-          s = re.sub(r"      } else \\{\\n         boolean jump = JumpReset\\.shouldJump\\(\\) \\| JumpInput\\.consume\\(\\);[\\s\\S]*?\\n      }", "      }", s, count=1)
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.JumpInput;\n", "").replace("import dev.nova.module.combat.JumpReset;\n", "")
+          s = re.sub(r"      } else \{\n         boolean jump = JumpReset\.shouldJump\(\) \| JumpInput\.consume\(\);[\s\S]*?\n      }", "      }", s, count=1)
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/MinecraftMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.AutoCrystal;\\n", "").replace("import dev.nova.module.combat.SpearSwap;\\n", "")
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.AutoCrystal;\n", "").replace("import dev.nova.module.combat.SpearSwap;\n", "")
           s = remove_method(s, "nova$onStartAttack")
           s = remove_method(s, "nova$onStartUseItem")
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/MouseHandlerMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.AimAssist;\\n", "").replace("import dev.nova.module.combat.ElytraSwap;\\n", "")
-          s = s.replace("         ElytraSwap.onKeyPressed(button.button());\\n", "")
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.combat.AimAssist;\n", "").replace("import dev.nova.module.combat.ElytraSwap;\n", "")
+          s = s.replace("         ElytraSwap.onKeyPressed(button.button());\n", "")
           s = remove_method(s, "nova$aimAssist")
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/MultiPlayerGameModeMixin.java"
           s = p.read_text(encoding="utf-8")
           for name in ("AnchorOptimizer", "CrystalOptimizer", "Mace"):
-              s = s.replace("import dev.nova.module.combat." + name + ";\\n", "")
-          s = s.replace("      Mace.onAttack(player, target);\\n", "")
+              s = s.replace("import dev.nova.module.combat." + name + ";\n", "")
+          s = s.replace("      Mace.onAttack(player, target);\n", "")
           for method in ("nova$afterAttack", "nova$onUseItemOn", "nova$afterUseItemOn"):
               s = remove_method(s, method)
           p.write_text(s, encoding="utf-8")
 
           p = root / "dev/nova/mixin/ItemInHandRendererMixin.java"
-          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.render.ButterflyKnife;\\n", "")
-          s = re.sub(r"      if \\(ButterflyKnife\\.render\\([\\s\\S]*?\\n      } else \\{\\n         TotemView\\.adjust\\(entity, stack, context, pose\\);\\n      }",
+          s = p.read_text(encoding="utf-8").replace("import dev.nova.module.render.ButterflyKnife;\n", "")
+          s = re.sub(r"      if \(ButterflyKnife\.render\([\s\S]*?\n      } else \{\n         TotemView\.adjust\(entity, stack, context, pose\);\n      }",
                      "      TotemView.adjust(entity, stack, context, pose);", s, count=1)
           p.write_text(s, encoding="utf-8")
 
-          # These two mixins contain only hooks for excluded features.
+          # These mixins contain only hooks for excluded features.
           for rel in ("dev/nova/mixin/ClientPacketListenerMixin.java", "dev/nova/mixin/LivingEntityMixin.java"):
               (root / rel).unlink(missing_ok=True)
 
@@ -288,17 +288,16 @@ jobs:
               data = json.loads(mixin.read_text(encoding="utf-8"))
               data["client"] = [name for name in data.get("client", [])
                                 if name not in {"ClientPacketListenerMixin", "LivingEntityMixin"}]
-              mixin.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+              mixin.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
-          # Fail early if an excluded module is still referenced by active source.
           for path in root.rglob("*.java"):
               text = path.read_text(encoding="utf-8")
               if "dev.nova.module.combat." in text:
-                  raise RuntimeError("Combat package reference remains: " + str(path))
+                  raise RuntimeError("Excluded package reference remains: " + str(path))
               for name in excluded_render:
-                  if re.search(r"\\b" + re.escape(name) + r"\\b", text):
+                  if re.search(r"\b" + re.escape(name) + r"\b", text):
                       raise RuntimeError("Excluded feature reference remains: " + str(path) + ": " + name)
-          print("Non-combat module registrations and mixed-purpose hooks retained.")
+          print("Non-combat registrations and mixed-purpose hooks retained.")
           PY
       - name: Apply Minecraft 26.3 GUI and input API migrations
         shell: bash

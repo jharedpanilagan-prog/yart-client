@@ -58,6 +58,44 @@ jobs:
           mkdir -p inspection/decompiled
           java -jar /tmp/vineflower.jar yart-client-original.jar inspection/decompiled
 
+      - name: Build compatibility summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, re
+          root = pathlib.Path("inspection/decompiled")
+          files = sorted(root.rglob("*.java"))
+          out = []
+          out.append("Decompiled Java files: " + str(len(files)))
+          mixin_files = sorted(root.rglob("*Mixin.java")) + sorted(root.rglob("*Accessor.java"))
+          out.append("Mixin/accessor Java files: " + str(len(mixin_files)))
+          for rel in ["dev/nova/Nova.java", "dev/nova/module/ModuleManager.java"]:
+              p = root / rel
+              if p.exists():
+                  s = p.read_text(errors="replace")
+                  imports = sorted(set(re.findall(r"^import\\s+([^;]+);", s, re.M)))
+                  regs = sorted(set(re.findall(r"new\\s+([A-Za-z_$][\\w.$]*)\\s*\\(", s)))
+                  out.append("\\n[" + rel + "]")
+                  out.extend("IMPORT " + x for x in imports if x.startswith(("net.minecraft", "net.fabricmc", "org.spongepowered", "com.mojang")))
+                  out.extend("CONSTRUCT " + x for x in regs)
+          out.append("\\n[Mixin/accessor targets]")
+          for p in mixin_files:
+              s = p.read_text(errors="replace")
+              refs = sorted(set(re.findall(r'(?:method|target)\\s*=\\s*"([^"]+)"', s)))
+              if refs:
+                  out.append(p.relative_to(root).as_posix() + ": " + " | ".join(refs))
+          meta = json.loads((pathlib.Path("inspection/fabric.mod.json")).read_text())
+          out.append("\\n[Original metadata]")
+          out.append("id=" + str(meta.get("id")))
+          out.append("minecraft=" + str(meta.get("depends", {}).get("minecraft")))
+          out.append("fabricloader=" + str(meta.get("depends", {}).get("fabricloader")))
+          out.append("entrypoint=" + str(meta.get("entrypoints", {}).get("client")))
+          text = "\\n".join(out)
+          pathlib.Path("inspection/compatibility-summary.txt").write_text(text)
+          print(text)
+          PY
+
       - name: Upload inspection report and decompiled reference
         uses: actions/upload-artifact@v4
         with:

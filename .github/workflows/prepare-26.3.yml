@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/prepare-26.3.yml"
       - "yart-client-original.jar"
+      - "build.gradle"
+      - "gradle.properties"
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,90 @@
+name: Prepare Yart 26.3 migration reference
+
+on:
+  push:
+    branches:
+      - mc-26.3-port
+    paths:
+      - ".github/workflows/prepare-26.3.yml"
+      - "yart-client-original.jar"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Verify original archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "43a3df753733bf171a0482aa8f75dfd15106e5d5796de125172dab2e6137b0e5  yart-client-original.jar" | sha256sum -c -
+          unzip -t yart-client-original.jar
+
+      - name: Decompile original for migration analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar -o /tmp/vineflower.jar
+          mkdir -p migration-reference/source migration-reference/resources
+          java -jar /tmp/vineflower.jar yart-client-original.jar migration-reference/source
+          unzip -Z1 yart-client-original.jar | grep -v '\.class$' | while IFS= read -r entry; do
+            case "$entry" in
+              */) mkdir -p "migration-reference/resources/$entry" ;;
+              *) mkdir -p "migration-reference/resources/$(dirname "$entry")"
+                 unzip -p yart-client-original.jar "$entry" > "migration-reference/resources/$entry" ;;
+            esac
+          done
+
+      - name: Create migration inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          jar = pathlib.Path("yart-client-original.jar")
+          root = pathlib.Path("migration-reference")
+          meta = json.loads((root / "resources/fabric.mod.json").read_text())
+          classes = []
+          with zipfile.ZipFile(jar) as z:
+              classes = [n for n in z.namelist() if n.endswith(".class")]
+          java_files = sorted((root / "source").rglob("*.java"))
+          text = [
+              "Original SHA-256: " + hashlib.sha256(jar.read_bytes()).hexdigest(),
+              "Original class files: " + str(len(classes)),
+              "Decompiled Java files: " + str(len(java_files)),
+              "Original mod id: " + str(meta.get("id")),
+              "Original entrypoint: " + json.dumps(meta.get("entrypoints", {})),
+              "Original mixins: " + json.dumps(meta.get("mixins", [])),
+              "Original dependencies: " + json.dumps(meta.get("depends", {})),
+          ]
+          for rel in ["dev/nova/Nova.java", "dev/nova/module/ModuleManager.java"]:
+              p = root / "source" / rel
+              text.append("\\n--- " + rel + " ---")
+              if p.exists():
+                  lines = p.read_text(errors="replace").splitlines()
+                  text.extend(line.strip() for line in lines if "new " in line and "(" in line)
+              else:
+                  text.append("NOT FOUND")
+          (root / "MIGRATION-INVENTORY.txt").write_text("\\n".join(text))
+          print("\\n".join(text))
+          PY
+
+      - name: Upload migration reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: yart-1.21.11-migration-reference
+          path: migration-reference/
+          if-no-files-found: error
+          retention-days: 14

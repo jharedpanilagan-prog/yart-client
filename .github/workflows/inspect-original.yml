@@ -1,4 +1,5 @@
 name: Inspect original Yart Client
+# Automated read-only inspection; the original JAR is never modified.
 on:
   push:
     paths:

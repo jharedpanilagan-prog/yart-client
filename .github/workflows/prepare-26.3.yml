@@ -283,8 +283,8 @@ jobs:
           p = root / "dev/nova/render/AvatarExtrasLayer.java"
           if p.exists():
               s = p.read_text(encoding="utf-8")
-              s = s.replace("import dev.nova.module.render.ButterflyKnife;\\n", "")
-              s = re.sub(r"^\\s*ButterflyKnife\\.submitScabbard\\([^;]+;\\s*\\n", "", s, flags=re.M)
+              s = s.replace("import dev.nova.module.render.ButterflyKnife;\n", "")
+              s = re.sub(r"^\s*ButterflyKnife\.submitScabbard\([^;]+;\s*\n", "", s, flags=re.M)
               p.write_text(s, encoding="utf-8")
 
           # These mixins contain only hooks for excluded features.

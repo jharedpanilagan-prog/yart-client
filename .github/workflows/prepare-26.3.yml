@@ -322,20 +322,35 @@ jobs:
               source = source.replace("GuiGraphics", "GuiGraphicsExtractor")
               source = source.replace(
                   "com.mojang.blaze3d.pipeline.RenderPipeline",
-                  "com.mojang.renderpearl.api.RenderPipeline"
+                  "com.mojang.renderpearl.api.pipeline.RenderPipeline"
               )
               source = source.replace(
                   "com.mojang.blaze3d.textures.GpuTextureView",
-                  "com.mojang.renderpearl.api.GpuTextureView"
+                  "com.mojang.renderpearl.api.textures.GpuTextureView"
               )
               source = source.replace(
                   "com.mojang.blaze3d.textures.GpuSampler",
-                  "com.mojang.renderpearl.api.GpuSampler"
+                  "com.mojang.renderpearl.api.textures.GpuSampler"
               )
               source = source.replace(
                   "com.mojang.blaze3d.textures.FilterMode",
-                  "com.mojang.renderpearl.api.FilterMode"
+                  "com.mojang.renderpearl.api.textures.FilterMode"
               )
+              source = source.replace(
+                  "com.mojang.blaze3d.buffers.GpuBuffer",
+                  "com.mojang.renderpearl.api.buffers.GpuBuffer"
+              )
+              source = source.replace(
+                  "com.mojang.blaze3d.buffers.GpuBufferSlice",
+                  "com.mojang.renderpearl.api.buffers.GpuBufferSlice"
+              )
+              source = source.replace("g.renderItem(", "g.item(")
+              source = source.replace("g.renderItemDecorations(", "g.itemDecorations(")
+              source = source.replace("center.x +", "center.x() +")
+              source = source.replace("center.z +", "center.z() +")
+              source = source.replace("mc.screen", "mc.gui.screen()")
+              source = source.replace("Minecraft.getInstance().screen", "Minecraft.getInstance().gui.screen()")
+              source = source.replace("this.minecraft.screen", "this.minecraft.gui.screen()")
               source = source.replace(
                   "net.minecraft.client.gui.components.PlayerFaceRenderer",
                   "net.minecraft.client.gui.components.PlayerFaceExtractor"

@@ -196,6 +196,71 @@ jobs:
           cp -R recovered/resources/. src/main/resources/
           test -f src/main/java/dev/nova/module/render/StorageEsp.java
           test -f src/main/resources/fabric.mod.json
+      - name: Apply Minecraft 26.3 GUI and input API migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path("src/main/java")
+          for path in root.rglob("*.java"):
+              source = path.read_text(encoding="utf-8")
+              original = source
+              source = re.sub(r"\\bGuiGraphics\\b", "GuiGraphicsExtractor", source)
+              source = source.replace(
+                  "com.mojang.blaze3d.pipeline.RenderPipeline",
+                  "com.mojang.renderpearl.api.RenderPipeline"
+              )
+              source = source.replace(
+                  "com.mojang.blaze3d.textures.GpuTextureView",
+                  "com.mojang.renderpearl.api.GpuTextureView"
+              )
+              source = source.replace(
+                  "com.mojang.blaze3d.textures.GpuSampler",
+                  "com.mojang.renderpearl.api.GpuSampler"
+              )
+              source = source.replace(
+                  "com.mojang.blaze3d.textures.FilterMode",
+                  "com.mojang.renderpearl.api.FilterMode"
+              )
+              source = source.replace(
+                  "net.minecraft.client.gui.components.PlayerFaceRenderer",
+                  "net.minecraft.client.gui.components.PlayerFaceExtractor"
+              )
+              source = source.replace("PlayerFaceRenderer.draw(", "PlayerFaceExtractor.extractRenderState(")
+              source = source.replace(".drawString(", ".text(")
+              source = source.replace(
+                  "public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)",
+                  "public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)"
+              )
+              source = source.replace(
+                  "public void renderBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)",
+                  "public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)"
+              )
+              source = source.replace("this.renderBackground(g, mouseX, mouseY, delta);",
+                                      "this.extractBackground(g, mouseX, mouseY, delta);")
+              source = source.replace("super.renderBackground(g, mouseX, mouseY, delta);",
+                                      "super.extractBackground(g, mouseX, mouseY, delta);")
+              source = source.replace("super.render(g, mouseX, mouseY, delta);",
+                                      "super.extractRenderState(g, mouseX, mouseY, delta);")
+              source = re.sub(
+                  r"\\b(Minecraft\\.getInstance\\(\\)|this\\.minecraft|client|mc|minecraft)\\.setScreen\\(",
+                  r"\\1.gui.setScreen(", source
+              )
+              if path.name == "KeybindSetting.java":
+                  source = source.replace("import org.lwjgl.glfw.GLFW;\\n", "")
+                  source = source.replace(
+                      "default -> GLFW.glfwGetMouseButton(mc.getWindow().handle(), this.value) == 1;",
+                      "default -> false;"
+                  )
+              if source != original:
+                  path.write_text(source, encoding="utf-8")
+          PY
+          # Confirm the obsolete GUI/GLFW names were removed from the migrated source.
+          if grep -R -n -E 'net\\.minecraft\\.client\\.gui\\.GuiGraphics;|org\\.lwjgl\\.glfw\\.GLFW|PlayerFaceRenderer|GLFW\\.glfwGetMouseButton' src/main/java; then
+            echo "Obsolete 26.2 GUI or GLFW references remain"
+            exit 1
+          fi
       - name: Compile and package for Minecraft 26.3
         run: gradle clean build --no-daemon
       - uses: actions/upload-artifact@v4

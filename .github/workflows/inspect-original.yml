@@ -1,0 +1,66 @@
+name: Inspect original Yart Client
+on:
+  push:
+    paths:
+      - ".github/workflows/inspect-original.yml"
+      - "yart-client-original.jar"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Verify and inventory original JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inspection
+          sha256sum yart-client-original.jar | tee inspection/original-sha256.txt
+          unzip -t yart-client-original.jar > inspection/zip-test.txt
+          unzip -Z1 yart-client-original.jar > inspection/class-and-resource-list.txt
+          unzip -p yart-client-original.jar fabric.mod.json > inspection/fabric.mod.json
+          python3 - <<'PY'
+          import json
+          p = json.load(open("inspection/fabric.mod.json"))
+          print("id:", p.get("id"))
+          print("version:", p.get("version"))
+          print("name:", p.get("name"))
+          print("environment:", p.get("environment"))
+          print("depends:", json.dumps(p.get("depends", {}), indent=2))
+          print("entrypoints:", json.dumps(p.get("entrypoints", {}), indent=2))
+          print("mixins:", json.dumps(p.get("mixins", []), indent=2))
+          PY
+          grep -E '(^|/)(.*mixin.*\.json|.*accesswidener|.*\.accesswidener)$' inspection/class-and-resource-list.txt             > inspection/mixin-and-access-widener-files.txt || true
+          printf '\nClass count: ' >> inspection/summary.txt
+          grep -c '\.class$' inspection/class-and-resource-list.txt >> inspection/summary.txt
+          printf 'Module registration source strings / names will be examined from decompiled output.\n' >> inspection/summary.txt
+
+      - name: Decompile for compatibility analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar \
+            -o /tmp/vineflower.jar
+          mkdir -p inspection/decompiled
+          java -jar /tmp/vineflower.jar yart-client-original.jar inspection/decompiled
+
+      - name: Upload inspection report and decompiled reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: yart-client-original-inspection
+          path: inspection/
+          if-no-files-found: error
+          retention-days: 14

@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar -o /tmp/vineflower.jar
+          curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar -o /tmp/vineflower.jar
           mkdir -p migration-reference/source migration-reference/resources
           java -jar /tmp/vineflower.jar yart-client-original.jar migration-reference/source
           unzip -Z1 yart-client-original.jar | grep -v '\.class$' | while IFS= read -r entry; do

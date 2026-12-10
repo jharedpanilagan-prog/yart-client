@@ -279,6 +279,14 @@ jobs:
                      "      TotemView.adjust(entity, stack, context, pose);", s, count=1)
           p.write_text(s, encoding="utf-8")
 
+          # Keep the avatar character layer while detaching its excluded scabbard hook.
+          p = root / "dev/nova/render/AvatarExtrasLayer.java"
+          if p.exists():
+              s = p.read_text(encoding="utf-8")
+              s = s.replace("import dev.nova.module.render.ButterflyKnife;\\n", "")
+              s = re.sub(r"^\\s*ButterflyKnife\\.submitScabbard\\([^;]+;\\s*\\n", "", s, flags=re.M)
+              p.write_text(s, encoding="utf-8")
+
           # These mixins contain only hooks for excluded features.
           for rel in ("dev/nova/mixin/ClientPacketListenerMixin.java", "dev/nova/mixin/LivingEntityMixin.java"):
               (root / rel).unlink(missing_ok=True)

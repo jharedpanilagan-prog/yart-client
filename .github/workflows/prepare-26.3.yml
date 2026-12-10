@@ -206,7 +206,7 @@ jobs:
           for path in root.rglob("*.java"):
               source = path.read_text(encoding="utf-8")
               original = source
-              source = re.sub(r"\bGuiGraphics\b", "GuiGraphicsExtractor", source)
+              source = source.replace("GuiGraphics", "GuiGraphicsExtractor")
               source = source.replace(
                   "com.mojang.blaze3d.pipeline.RenderPipeline",
                   "com.mojang.renderpearl.api.RenderPipeline"
@@ -243,10 +243,12 @@ jobs:
                                       "super.extractBackground(g, mouseX, mouseY, delta);")
               source = source.replace("super.render(g, mouseX, mouseY, delta);",
                                       "super.extractRenderState(g, mouseX, mouseY, delta);")
-              source = re.sub(
-                  r"\b(Minecraft\.getInstance\(\)|this\.minecraft|client|mc|minecraft)\.setScreen\(",
-                  r"\1.gui.setScreen(", source
-              )
+              source = source.replace("Minecraft.getInstance().setScreen(", "Minecraft.getInstance().gui.setScreen(")
+              source = source.replace("this.minecraft.setScreen(", "this.minecraft.gui.setScreen(")
+              source = source.replace("client.setScreen(", "client.gui.setScreen(")
+              source = source.replace("mc.setScreen(", "mc.gui.setScreen(")
+              source = source.replace("minecraft.setScreen(", "minecraft.gui.setScreen(")
+              source = source.replace("this.renderPanorama(g, delta);", "this.extractPanorama(g, delta);")
               if path.name == "KeybindSetting.java":
                   source = source.replace("import org.lwjgl.glfw.GLFW;\n", "")
                   source = source.replace(
